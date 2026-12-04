@@ -27,8 +27,13 @@ let timer;
 let cameraRequest = 0;
 let demoShot = 0;
 let showSheet = false;
+let photoUrl;
 
 function screen(markup) {
+  if (photoUrl) {
+    URL.revokeObjectURL(photoUrl);
+    photoUrl = undefined;
+  }
   app.innerHTML = markup;
   window.scrollTo(0, 0);
   app.querySelector('h1')?.focus({ preventScroll: true });
@@ -269,7 +274,7 @@ function review(mode = reviewMode) {
   const actions = {
     confirm: button('style', 'Confirm photos'),
     style: button('final', 'See print preview'),
-    final: `<a class="button secondary photo-download" id="download-sheet" download="afterflash-photo.png">Download photo</a> ${button('print', 'Print')}`,
+    final: `<a class="button secondary photo-download" id="download-sheet" download="afterflash-photo.png" aria-disabled="true">Preparing photo…</a> ${button('print', 'Print')}`,
   }[mode];
   screen(`<section class="workspace finished">
     <h1 tabindex="-1">${title}</h1>
@@ -279,7 +284,7 @@ function review(mode = reviewMode) {
         aria-label="${mode === 'confirm' ? 'Retake' : 'Edit'} photo ${i + 1}" style="left:${x / sheetWidth * 100}%;top:${y / sheetHeight * 100}%;width:${w / sheetWidth * 100}%;height:${h / sheetHeight * 100}%"></button>`).join('')}
     </div>
     <div class="actions">${actions}</div>
-    ${mode === 'final' ? button('home', 'New session', 'text') : ''}
+    ${mode === 'final' ? `<a class="button text photo-download" id="open-sheet" target="_blank" rel="noopener" hidden>Open photo</a> ${button('home', 'New session', 'text')}` : ''}
     <p class="print-help" role="status" hidden>If the print dialog doesn’t open, use your browser’s Share menu and choose Print. Select 4 × 6-inch paper.</p>
   </section>`);
   const canvas = document.querySelector('#final-sheet');
@@ -287,8 +292,20 @@ function review(mode = reviewMode) {
   if (mode === 'final') {
     const image = new Image();
     image.src = canvas.toDataURL('image/png');
-    document.querySelector('#download-sheet').href = image.src;
     printSheet.replaceChildren(image);
+    const download = document.querySelector('#download-sheet');
+    const open = document.querySelector('#open-sheet');
+    canvas.toBlob(blob => {
+      if (!download.isConnected) return;
+      if (blob) {
+        photoUrl = URL.createObjectURL(blob);
+        open.href = photoUrl;
+        open.hidden = false;
+      }
+      download.href = photoUrl ?? image.src;
+      download.textContent = 'Download photo';
+      download.removeAttribute('aria-disabled');
+    }, 'image/png');
   }
 }
 
